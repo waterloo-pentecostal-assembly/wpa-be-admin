@@ -163,6 +163,21 @@ describe('user directory helpers', () => {
         assert.deepEqual(summary.providers, ['password']);
     });
 
+    test('last active comes from the profile\'s last_active, which not every user has yet', () => {
+        const record = { email: 'a@x.com', providerData: [], metadata: { lastRefreshTime: 'Mon, 02 Nov 2026 10:00:00 GMT' } };
+        const timestamp = { toDate: () => new Date('2026-11-26T16:48:12.078Z') }; // a Firestore Timestamp
+        const active = summarizeUser('a', record, { first_name: 'A', last_active: timestamp });
+        assert.equal(active.lastActiveAt, '2026-11-26T16:48:12.078Z');
+        assert.equal(active.lastRefreshAt, '2026-11-02T10:00:00.000Z');
+        const notYet = summarizeUser('b', record, { first_name: 'B' });
+        assert.equal(notYet.lastActiveAt, null);
+        assert.equal(summarizeUser('c', record, null).lastActiveAt, null);
+
+        const older = { ...active, uid: 'd', lastActiveAt: '2026-11-20T00:00:00.000Z' };
+        assert.deepEqual(queryDirectory([notYet, older, active], { sort: 'last_active_desc' }).users.map((u) => u.uid), ['a', 'd', 'b'],
+            'most recent first, users without it last');
+    });
+
     test('queryDirectory searches, filters, counts, sorts and pages', () => {
         const users = [
             { uid: 'a', email: 'mary@x.com', name: 'Mary Jones', hasAccount: true, hasProfile: true, disabled: false, emailVerified: true, isVerified: true, isAdmin: false, reports: 0, createdAt: '2025-01-01' },

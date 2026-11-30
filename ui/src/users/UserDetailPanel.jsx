@@ -334,7 +334,7 @@ export default function UserDetailPanel({ uid, env, onClose, onChanged, onDelete
                 : null;
     const profileExtras = user.profile
         ? Object.entries(user.profile).filter(([key]) => !isHiddenField(key)
-            && !['email', 'first_name', 'last_name', 'is_admin', 'is_pastor', 'is_verified', 'reports', ...user.photoFields].includes(key))
+            && !['email', 'first_name', 'last_name', 'is_admin', 'is_pastor', 'is_verified', 'last_active', 'reports', ...user.photoFields].includes(key))
         : [];
 
     return (
@@ -466,7 +466,7 @@ export default function UserDetailPanel({ uid, env, onClose, onChanged, onDelete
                         <Field label="Signs in with">{user.account.providers.map((p) => PROVIDER_LABELS[p.providerId] ?? p.providerId).join(', ') || '—'}</Field>
                         <Field label="Created">{formatDate(user.createdAt, 'PPp')}</Field>
                         <Field label="Last sign-in"><RelativeTime iso={user.lastSignInAt} /></Field>
-                        <Field label="Last active"><RelativeTime iso={user.lastActiveAt} /></Field>
+                        <Field label="Last token refresh"><RelativeTime iso={user.lastRefreshAt} /></Field>
                         <Field label="Sessions valid since"><RelativeTime iso={user.account.tokensValidAfter} empty="—" /></Field>
                         {user.account.displayName && <Field label="Display name">{user.account.displayName}</Field>}
                         {user.phoneNumber && <Field label="Phone">{user.phoneNumber}</Field>}
@@ -499,6 +499,7 @@ export default function UserDetailPanel({ uid, env, onClose, onChanged, onDelete
                         <Field label="Pastor"><YesNo value={user.isPastor} /></Field>
                         <Field label="Approved"><YesNo value={user.isVerified} /></Field>
                         <Field label="Reports">{user.reports}</Field>
+                        <Field label="Last active in app"><RelativeTime iso={user.lastActiveAt} empty="Not yet (hasn't opened an updated app)" /></Field>
                         {profileExtras.map(([key, value]) => (
                             <Field key={key} label={humanize(key)}>
                                 {typeof value === 'object' && value !== null && !isIdList(value) ? <code className="text-xs">{displayValue(value)}</code> : displayValue(value)}

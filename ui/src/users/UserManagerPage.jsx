@@ -30,6 +30,7 @@ const FILTERS = [
 const SORTS = [
     { key: 'created_desc', label: 'Newest first' },
     { key: 'created_asc', label: 'Oldest first' },
+    { key: 'last_active_desc', label: 'Recently active' },
     { key: 'last_sign_in_desc', label: 'Recently signed in' },
     { key: 'name_asc', label: 'Name A–Z' },
     { key: 'email_asc', label: 'Email A–Z' },
@@ -201,6 +202,7 @@ export default function UserManagerPage() {
                                     <th className="px-4 py-3 font-bold">User</th>
                                     <th className="px-4 py-3 font-bold">Status</th>
                                     <th className="px-4 py-3 font-bold hidden md:table-cell">Joined</th>
+                                    <th className="px-4 py-3 font-bold hidden md:table-cell" title="When they last opened the app. Users who haven't opened it since this was added show “Not yet”.">Last active</th>
                                     <th className="px-4 py-3 font-bold hidden md:table-cell">Last sign-in</th>
                                 </tr>
                             </thead>
@@ -222,6 +224,7 @@ export default function UserManagerPage() {
                                         </td>
                                         <td className="px-4 py-3"><StatusBadges user={user} /></td>
                                         <td className="px-4 py-3 hidden md:table-cell whitespace-nowrap text-gray-600">{formatDate(user.createdAt)}</td>
+                                        <td className="px-4 py-3 hidden md:table-cell whitespace-nowrap text-gray-600"><RelativeTime iso={user.lastActiveAt} empty="Not yet" /></td>
                                         <td className="px-4 py-3 hidden md:table-cell whitespace-nowrap text-gray-600"><RelativeTime iso={user.lastSignInAt} /></td>
                                     </tr>
                                 ))}

@@ -27,7 +27,7 @@ export const ADMIN_TOPICS = [
 export const ACTIVITY_COLLECTIONS = ['completions', 'prayer_requests', 'testimonies'];
 
 export const FILTERS = ['all', 'active', 'disabled', 'pending_approval', 'email_unverified', 'admins', 'pastors', 'reported', 'missing_profile', 'missing_account', 'not_searchable'];
-export const SORTS = ['created_desc', 'created_asc', 'last_sign_in_desc', 'name_asc', 'email_asc'];
+export const SORTS = ['created_desc', 'created_asc', 'last_active_desc', 'last_sign_in_desc', 'name_asc', 'email_asc'];
 
 const MAX_PAGE_SIZE = 200;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -60,7 +60,8 @@ const isNotFound = (error) => (error?.code ?? error?.errorInfo?.code) === 'auth/
 
 const toIso = (value) => {
     if (!value) return null;
-    const date = new Date(value);
+    // Firestore Timestamps (profile fields) as well as Auth's date strings.
+    const date = typeof value.toDate === 'function' ? value.toDate() : new Date(value);
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
@@ -179,7 +180,11 @@ export function summarizeUser(uid, record, profile) {
         reports: Number(profile?.reports) || 0,
         createdAt: toIso(record?.metadata?.creationTime),
         lastSignInAt: toIso(record?.metadata?.lastSignInTime),
-        lastActiveAt: toIso(record?.metadata?.lastRefreshTime),
+        // When the user last opened the app (profile last_active, written by
+        // the app). Null for anyone who hasn't opened a version that sets it.
+        lastActiveAt: toIso(profile?.last_active),
+        // When the app last refreshed the user's sign-in token (Auth).
+        lastRefreshAt: toIso(record?.metadata?.lastRefreshTime),
         // The profile's email is what the admin console's login check looks
         // users up by, so a mismatch is worth surfacing.
         emailMismatch: !!(record?.email && profile?.email && record.email.toLowerCase() !== String(profile.email).toLowerCase()),
@@ -248,6 +253,7 @@ const byDateDesc = (key) => (a, b) => (b[key] || '').localeCompare(a[key] || '')
 const SORTERS = {
     created_desc: byDateDesc('createdAt'),
     created_asc: (a, b) => (a.createdAt || '￿').localeCompare(b.createdAt || '￿'),
+    last_active_desc: byDateDesc('lastActiveAt'),
     last_sign_in_desc: byDateDesc('lastSignInAt'),
     name_asc: byString('name'),
     email_asc: byString('email'),

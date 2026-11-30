@@ -236,6 +236,10 @@ in the selected environment.
   and *No account* (a profile left behind after its account was deleted). The server merges
   `auth.listUsers` with the `users` collection and keeps the result for a minute (**Refresh**
   reloads it). Search, filter, sort, page and the open user are in the URL (`?user=<uid>`).
+- **Last active:** when the user last opened the app, from the profile's `last_active` Timestamp
+  (written by the app). It's a column in the table, a *Recently active* sort and a row in the
+  profile. Users who haven't opened an app version that writes it show *Not yet* and sort last.
+  The sign-in account's *Last token refresh* (Auth `lastRefreshTime`) is a separate thing.
 - **Profile photos:** any profile field named like a photo (`photo`, `image`, `avatar`, `picture`,
   `thumb`) holding a `gs://` or https location is shown as the user's photo, using the thumbnail
   in lists, instead of being listed as text. `gs://` locations are served through signed URLs
