@@ -9,6 +9,7 @@ import UserManagerPage from './users/UserManagerPage';
 import ScriptureProxyPage from './scriptureProxy/ScriptureProxyPage';
 import MaintenancePage from './maintenance/MaintenancePage';
 import FeaturedContentPage from './featured/FeaturedContentPage';
+import BugReportsPage from './bugReports/BugReportsPage';
 import EnvGate from './components/EnvGate';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
@@ -83,6 +84,14 @@ function App() {
                                 element={
                                     <ProtectedRoute>
                                         <FeaturedContentPage />
+                                    </ProtectedRoute>
+                                }
+                            />
+                            <Route
+                                path="/bug-reports"
+                                element={
+                                    <ProtectedRoute>
+                                        <BugReportsPage />
                                     </ProtectedRoute>
                                 }
                             />

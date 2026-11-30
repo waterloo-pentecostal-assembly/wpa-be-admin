@@ -31,6 +31,8 @@ import { createMaintenanceRouter } from './src/routes/maintenanceRoutes.js';
 import { DataDeletingService } from './src/services/dataDeletingService.js';
 import { FeaturedContentService } from './src/services/featuredContent.js';
 import { createFeaturedRouter } from './src/routes/featuredRoutes.js';
+import { BugReportService } from './src/services/bugReports.js';
+import { createBugReportRouter } from './src/routes/bugReportRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +53,7 @@ let dataDeletingService = null;
 let storageService = null;
 let publishedSeriesService = null;
 let featuredContentService = null;
+let bugReportService = null;
 let currentEnv = 'prod'; // 'prod' or 'dev'
 
 // Series builder drafts are kept per environment, in that environment's own
@@ -104,6 +107,7 @@ async function initializeFirebase(env = 'prod') {
             notificationHubService = null;
             dataDeletingService = null;
             featuredContentService = null;
+            bugReportService = null;
         }
 
         const serviceAccount = loadServiceAccount(env);
@@ -139,6 +143,10 @@ async function initializeFirebase(env = 'prod') {
             storageService = new StorageService(admin.storage().bucket());
             dataDeletingService = new DataDeletingService(db);
             featuredContentService = new FeaturedContentService(db, {
+                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+                timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+            });
+            bugReportService = new BugReportService(db, {
                 serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
                 timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
             });
@@ -306,6 +314,10 @@ app.use('/api/maintenance', requireAdmin, createMaintenanceRouter(() => ({ servi
 
 // Featured content on the app's home screen: verses and pastor's encouragements.
 app.use('/api/featured', requireAdmin, createFeaturedRouter(() => ({ service: featuredContentService, env: currentEnv })));
+
+// Bug reports sent from the app (Profile → Report a Problem): triage status,
+// notes for other admins, delete.
+app.use('/api/bug-reports', requireAdmin, createBugReportRouter(() => ({ service: bugReportService, env: currentEnv })));
 
 // List Series
 app.get('/api/series', (req, res) => {

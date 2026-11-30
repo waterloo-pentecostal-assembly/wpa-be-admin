@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, BarChart3, Bell, Users, Database, Wrench, Sparkles, ArrowRight } from 'lucide-react';
+import { BookOpen, BarChart3, Bell, Bug, Users, Database, Wrench, Sparkles, ArrowRight } from 'lucide-react';
 import Header from './components/Header';
 
 const TOOLS = [
@@ -27,6 +27,12 @@ const TOOLS = [
         icon: Users,
         title: 'User Manager',
         description: 'Search users, send password reset links, verify, deactivate and manage admin access.',
+    },
+    {
+        to: '/bug-reports',
+        icon: Bug,
+        title: 'Bug Reports',
+        description: 'Triage problems reported from the app: see what happened and the device it came from, change the status, leave notes and reply.',
     },
     {
         to: '/notifications',

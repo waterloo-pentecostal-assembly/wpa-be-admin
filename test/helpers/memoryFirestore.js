@@ -106,6 +106,10 @@ export function memoryFirestore() {
         runTransaction: async (fn) => fn({
             get: (ref) => ref.get(),
             set: (ref, data) => { store.set(ref.path, { ...data }); },
+            update: (ref, patch) => {
+                if (!store.has(ref.path)) throw new Error(`No document to update: ${ref.path}`);
+                store.set(ref.path, { ...store.get(ref.path), ...patch });
+            },
         }),
     };
 }

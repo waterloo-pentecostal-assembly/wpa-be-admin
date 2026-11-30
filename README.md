@@ -423,6 +423,47 @@ that let signed-in users read `featured_content`, and it fetches passage text by
 the Bible proxy in the reader's translation. The rules belong to the app's Firebase project, not this
 repo.
 
+# Bug Reports (web UI)
+
+`/bug-reports` in the admin console lists the problems users report from the app (Profile → **Report a
+Problem**), stored in the selected environment's `bug_reports` collection. The app writes each report
+with `status: 'new'` and never reads it again; the schema is in wpa-be-app's
+`docs/firestore/bug_reports.md`.
+
+- **List:** newest first, with tabs per status (**Open** = New + In progress, the default; New, In
+  progress, Resolved, Won't fix, All) and their counts, a category filter (the app's four categories),
+  and a search where every word must appear in the description, the reporter's name or email, the
+  summary, the app version, the platform or the report ID. Each row shows the reporter, how long ago,
+  the status, category, app version, platform, how many errors the app had logged before the report,
+  and how many notes it has. The 500 most recent reports are loaded; the page says so if there are more.
+  The tab, category, search and open report are in the URL (`?status=…&category=…&q=…&report=<id>`).
+- **A report** shows what the user wrote, the one-line summary (version, device, OS), the reporter (with
+  their current name if it changed, or a warning if their profile is gone), and the diagnostics sections
+  in the app's order: App, Device, Screen, Accessibility, Language & time, Notifications, Account and
+  Recent activity. Recent activity lists the last screens the user visited and the app's recent errors
+  with their stack traces. Details the app couldn't collect (`*_error`) are shown in red. The push
+  token is masked: it never reaches the browser in full.
+- **Actions:**
+  - **Status:** New, In progress, Resolved or Won't fix. Each change is recorded in the report's
+    `history` with the admin and the time. A note typed in the note box is saved with the status
+    change.
+  - **Notes for other admins:** add or remove notes (`admin_notes`). They're never shown in the app.
+  - **Open in User Manager** and **Email** (a reply to the reporter that quotes their report, in your
+    mail app).
+  - **Copy as GitHub issue:** Markdown with the description, recent screens, recent errors and the
+    diagnostics. It leaves out the reporter's email, account details and push token, since issues may
+    be public.
+  - **Delete:** removes the report and its notes for good, after a confirmation (for spam or reports sent
+    by mistake; mark a report Won't fix to keep a record).
+- **Fields the console adds** (the app ignores them): `status` (`new` | `in_progress` | `resolved` |
+  `wont_fix`), `history: [{ at, by, by_email, from, to }]`, `admin_notes: [{ id, text, at, by, by_email }]`,
+  `updated_at`, `updated_by`. `by` is the admin's uid. Writes go through the service account and carry
+  the `env` the page shows, so a switch made in another tab can't send them to the other project.
+- API (admins only): `GET /api/bug-reports`, `GET /api/bug-reports/:id`, `POST
+  /api/bug-reports/:id/status` (`{ status, note? }`), `POST /api/bug-reports/:id/notes` (`{ text }`),
+  `DELETE /api/bug-reports/:id/notes/:noteId` and `DELETE /api/bug-reports/:id`
+  (`src/routes/bugReportRoutes.js`, `src/services/bugReports.js`; tests in `test/bugReports.test.js`).
+
 # Scripture (Bible proxy)
 
 Scripture text comes from [API.Bible](https://docs.api.bible), not the bundled `niv.json`, so each series
