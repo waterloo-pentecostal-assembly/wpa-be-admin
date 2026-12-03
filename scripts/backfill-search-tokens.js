@@ -8,7 +8,7 @@
 // environment after the backend triggers that keep the field up to date
 // (updateUserSearchTokens, updateGroupSearchTokens in wpa-be-firebase) are
 // deployed; otherwise documents created or renamed afterwards have no tokens.
-// Each write fires those triggers (and, on users, updatePrayerRequestUserSnippet) once.
+// Each write fires those triggers once (syncUserSnippets ignores it: the name and photo don't change).
 //
 //   npm run backfill:search-tokens -- --env dev --dry-run
 //   npm run backfill:search-tokens -- --env dev

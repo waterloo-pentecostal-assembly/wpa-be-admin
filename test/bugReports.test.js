@@ -11,10 +11,10 @@ const ts = (iso) => admin.firestore.Timestamp.fromDate(new Date(iso));
 const NOW = Date.parse('2026-11-30T15:00:00Z');
 const TOKEN = 'fK3x9wAPA91bHHHHHHHHHHHHHHHHHHHHzz99';
 
-/** A report as BugReportRepository.bugReportDocument writes it (wpa-be-app). */
+/** A report as BugReportRepository.bugReportDocument writes it (wpa-be-app): user_id and the standard user_snippet. */
 function appReport(extra = {}) {
     return {
-        user_id: 'ada', user_name: 'Ada Lovelace', user_email: 'ada@example.com',
+        user_id: 'ada', user_snippet: { first_name: 'Ada', last_name: 'Lovelace', thumbnail: null },
         category: 'not_working', description: 'The audio stops when I lock my phone.\nEvery time.',
         summary: 'Version 3.0.1 (12) · Google Pixel 8 · Android 15', status: 'new',
         created_at: ts('2026-11-30T14:15:02Z'),
@@ -22,7 +22,7 @@ function appReport(extra = {}) {
         device: { platform: 'android', model: 'Pixel 8', device_info_error: 'boom' },
         display: { width: 412, height: 915 },
         notifications: { permission: 'authorized', push_token: TOKEN },
-        account: { user_id: 'ada', email: 'ada@example.com', is_admin: false },
+        account: { user_id: 'ada', is_admin: false },
         session: {
             app_started_at: ts('2026-11-30T14:00:12Z'),
             minutes_since_start: 14,
@@ -79,6 +79,19 @@ describe('bug reports service', () => {
         assert.equal(JSON.stringify(r).includes(TOKEN), false);
         assert.deepEqual(r.reporter, { exists: true, name: 'Ada King', email: 'ada@example.com' });
         assert.deepEqual([r.history, r.admin_notes], [[], []]);
+    });
+
+    test('the reporter comes from user_snippet; the email from their profile; older reports keep their flat fields', async () => {
+        const { firestore, service } = setup();
+        const { reports } = await service.list();
+        const r1 = reports.find((r) => r.id === 'r1');
+        assert.deepEqual([r1.user_name, r1.user_email], ['Ada Lovelace', ''], 'the list reads no profiles');
+        const detail = await service.get('r1');
+        assert.deepEqual([detail.user_name, detail.user_email], ['Ada Lovelace', 'ada@example.com']);
+
+        firestore.store.set('bug_reports/old', { user_id: 'gone', user_name: 'Old Flat', user_email: 'old@example.com', status: 'new', created_at: ts('2026-11-01T10:00:00Z') });
+        const old = await service.get('old');
+        assert.deepEqual([old.user_name, old.user_email, old.reporter], ['Old Flat', 'old@example.com', { exists: false }]);
     });
 
     test('a reporter without a profile, and a report without diagnostics', async () => {

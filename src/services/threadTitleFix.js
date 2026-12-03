@@ -99,6 +99,7 @@ export class ThreadTitleFix {
                         author_id: thread.author_id ?? null,
                         author_image_url: thread.author_image_url ?? null,
                         author_name: thread.author_name ?? null,
+                        ...(thread.user_snippet && typeof thread.user_snippet === 'object' ? { user_snippet: thread.user_snippet } : {}),
                         body: thread.title,
                         created_at: thread.created_at ?? null,
                         updated_at: thread.created_at ?? null,

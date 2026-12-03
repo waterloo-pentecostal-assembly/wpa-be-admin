@@ -2,7 +2,11 @@
 // `bug_reports` collection. The app creates each report with `status: 'new'`
 // and never reads it again (schema: wpa-be-app docs/firestore/bug_reports.md):
 //
-//   user_id, user_name, user_email   who sent it (name and email at the time)
+//   user_id, user_snippet            who sent it: the standard snippet
+//                                    { first_name, last_name, thumbnail },
+//                                    kept current by the backend. The email is
+//                                    read from users/{uid}. Older reports have
+//                                    user_name / user_email instead
 //   category                         not_working | looks_wrong | crash | other
 //   description                      what happened, in the user's words
 //   summary                          one line: app version, device and OS
@@ -25,6 +29,7 @@
 // in full.
 
 import { maskToken } from './userAdminService.js';
+import { reporterName } from './userSnippets.js';
 
 export const BUG_REPORTS_COLLECTION = 'bug_reports';
 /** Most recent reports the console loads. */
@@ -58,6 +63,8 @@ export const BUG_SECTIONS = [
     ['session', 'Recent activity'],
 ];
 const SECTION_KEYS = new Set(BUG_SECTIONS.map(([key]) => key));
+/** Top-level maps that aren't diagnostics. */
+const NOT_SECTIONS = new Set(['user_snippet']);
 
 export class BugReportError extends Error {
     constructor(message, status = 400) {
@@ -97,8 +104,9 @@ export function summarize(id, data) {
     return {
         id,
         user_id: data.user_id ?? null,
-        user_name: data.user_name ?? '',
-        user_email: data.user_email ?? '',
+        user_name: reporterName(data),
+        // Only older reports carry it; the detail view adds it from users/{uid}.
+        user_email: typeof data.user_email === 'string' ? data.user_email : '',
         category: data.category ?? 'other',
         description: typeof data.description === 'string' ? data.description : '',
         summary: typeof data.summary === 'string' ? data.summary : '',
@@ -161,10 +169,12 @@ export class BugReportService {
         }
         const known = BUG_SECTIONS.filter(([key]) => data[key] !== undefined);
         const others = Object.keys(data)
-            .filter((key) => !SECTION_KEYS.has(key) && isMap(data[key]))
+            .filter((key) => !SECTION_KEYS.has(key) && !NOT_SECTIONS.has(key) && isMap(data[key]))
             .map((key) => [key, key]);
+        const summary = summarize(id, data);
         return {
-            ...summarize(id, data),
+            ...summary,
+            user_email: summary.user_email || reporter?.email || '',
             reporter,
             sections: [...known, ...others].map(([key, title]) => ({ key, title, data: section(key, data[key]) })),
             history: (Array.isArray(data.history) ? data.history : []).map(entry),

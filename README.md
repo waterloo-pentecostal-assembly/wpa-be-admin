@@ -151,9 +151,55 @@ npm run backfill:search-tokens -- --env prod --collection challenge_groups   # o
 - Writes only `search_tokens`, with `update` (a deleted document is never recreated), and only where the
   tokens differ, so a second run reports `updated 0`. A document changed between being read and written
   is skipped and left to the trigger.
-- Run it after the triggers are deployed, once per environment; each write fires them (and
-  `updatePrayerRequestUserSnippet` on users) once.
+- Run it after the triggers are deployed, once per environment; each write fires them once
+  (`syncUserSnippets` ignores these writes, because the name and photo don't change).
 - Prints `scanned`, `updated`, `unchanged` and `failed` per collection; exits non-zero if any write failed.
+
+### Anonymizing anonymous posts
+
+Older app versions stored the author's real name and photo in `user_snippet` on anonymous prayer requests
+and testimonies, where any signed-in user could read them from Firestore. `npm run anonymize:posts`
+replaces that with the placeholder `{first_name: 'Anonymous', last_name: '', thumbnail: null}` on every
+anonymous post already in the database. It reads only `is_anonymous == true` posts and writes only
+`user_snippet`. New anonymous posts are handled by the `anonymizePrayerRequest` / `anonymizeTestimony`
+triggers in wpa-be-firebase.
+
+```sh
+npm run anonymize:posts -- --env dev --dry-run --verbose   # report only (paths, never names)
+npm run anonymize:posts -- --env dev
+npm run anonymize:posts -- --env prod                      # asks first
+```
+
+It's safe to run again (a second run reports `anonymized 0`). `backfill:user-snippets` does the same for
+anonymous posts as part of its wider job; use this script when you only want the privacy fix.
+
+### Backfilling user snippets
+
+Documents a user owns carry a copy of their name and photo in one standard map,
+`user_snippet: { first_name, last_name, thumbnail }` (wpa-be-app `docs/firestore/user_snippets.md`).
+`syncUserSnippets` and `syncChallengeGroupSnippets` in wpa-be-firebase keep the copies current.
+`npm run backfill:user-snippets` brings documents written before the standard into line, using the
+same rules as those functions (`src/services/userSnippets.js`):
+
+| Collection | What changes |
+|---|---|
+| `prayer_requests`, `testimonies` | `user_snippet` refreshed from `users/{uid}` (this also fixes snippets whose `thumbnail` held the full-size photo). Anonymous posts get the placeholder `{first_name: 'Anonymous', last_name: '', thumbnail: null}` instead of the author |
+| `forums/*/threads`, `.../comments` | `user_snippet` added, and the legacy `author_name` refreshed. `author_image_url` is left to the trigger, which can build download URLs |
+| `bug_reports` | `user_snippet` instead of `user_name` / `user_email` (the console reads the email from `users/{uid}`) |
+| `challenge_groups` | entries become `{user_snippet, joined_at}` / `{user_snippet, invited_by, invited_by_snippet, invited_at}` |
+
+```sh
+npm run backfill:user-snippets -- --env dev --dry-run --verbose              # report only
+npm run backfill:user-snippets -- --env dev
+npm run backfill:user-snippets -- --env prod --collection prayer_requests    # one collection (asks first)
+```
+
+- Writes only what differs, with `update` and a last-update precondition. A second run reports `updated 0`,
+  and a document changed between being read and written is left to the triggers.
+- A post or forum document whose owner has no `users/{uid}` is left alone (`no profile`). Bug reports and
+  challenge-group entries fall back to the name they already store.
+- Run it after deploying the functions (`syncUserSnippets`, `anonymizePrayerRequest`, `anonymizeTestimony`,
+  the updated `syncChallengeGroupSnippets`) and the indexes, once per environment.
 
 # Series Builder (web UI)
 
@@ -423,6 +469,83 @@ that let signed-in users read `featured_content`, and it fetches passage text by
 the Bible proxy in the reader's translation. The rules belong to the app's Firebase project, not this
 repo.
 
+# Feature flags (web UI)
+
+`/feature-flags` in the admin console releases app features to everyone or to some users, and switches
+them off, without an app release. The app listens to the selected environment's `feature_flags`
+collection, so a save reaches open apps within seconds. The source of truth for the fields and for
+who gets a feature is wpa-be-app's `docs/firestore/feature_flags.md`; the page was built from its
+`docs/specs/admin_feature_flags.md`.
+
+- **List:** one card per flag. The app's known keys come first (`KNOWN_FLAGS` in
+  `src/services/featureFlags.js`; today `devotionals`). A known key with no document shows *Not
+  configured — app default: off* and a **Configure** button. Documents for keys this portal doesn't know
+  are listed as *Unknown to this portal*. A document the app would skip (non-boolean `enabled`,
+  `rollout_percentage` outside 0 to 100, a `min_app_version` that isn't a version, or a
+  `blocked_user_ids` that isn't a list, e.g. after a hand edit) is marked *Ignored by the app*, with the
+  reason. Each card shows who gets the flag ("Admins and 10% of users except 1 blocked user, on app
+  3.2.0 or later"), the description, who last changed it, the audiences and any restrictions. Users
+  whose profile has gone show as red "Unknown user" chips.
+- **Switch:** the master switch on each card turns a flag off for everyone (the kill switch) or back on,
+  after a confirmation. The audience is kept.
+- **Editor:** the key (create only: a known key, or *Other key…*, which must match
+  `^[a-z][a-z0-9_]{1,49}$`, with a warning that the app ignores keys it doesn't know), the description
+  (500 characters), the master switch and the audiences, which can be combined: **All admins**,
+  **Specific users** (searched like the Notification Hub; users without a profile can't be added) and a
+  **percentage** (0 to 100). Presets: *Nobody yet*, *Admins only*, *Everyone*. A "Who gets it" line
+  previews the result. **Restrictions** win over every audience: **Blocked users** never get the
+  feature (even admins, listed users or at 100%; a user can't be both listed and blocked), and a
+  **Minimum app version** (e.g. `3.2.0`; only valid versions are accepted) keeps it from older builds.
+  If a save takes the feature away from anyone (switched off, lower percentage, admins unticked, users
+  removed, users blocked, minimum version raised), the page lists who and asks first.
+- **Check a user:** pick a user, optionally enter their app version (shown on the app's Profile screen;
+  only needed when the flag has a minimum), and see whether they get the flag and why ("is listed by
+  name", "is blocked from this flag", "is on app 3.1.0, older than the minimum 3.2.0", "is not in the
+  10% rollout (bucket 42; needs more than 42%)"), evaluated on the server in the app's order.
+- **Delete:** removes the document after a warning that the app falls back to the feature's default.
+
+**Fields written** (`feature_flags/{key}`, whole document): `enabled` (bool), `rollout_percentage`
+(integer 0 to 100), `user_ids` (trimmed, de-duplicated uids that must exist in `users`, at most 500),
+`admins` (bool), `blocked_user_ids` (same rules as `user_ids`; `[]` when nobody is blocked),
+`min_app_version` (trimmed version string, **only written when set**; clearing it removes the field),
+`description`, `created_at` / `created_by` (kept on edits), `updated_at` / `updated_by` (the admin's
+uid). Writes carry the `env` the page shows, so a switch made in another tab is refused
+(409) and the page offers a reload.
+
+**API** (admins only; `src/routes/featureFlagRoutes.js`, `src/services/featureFlags.js`, tests in
+`test/featureFlags.test.js`):
+
+| Verb and path | Body | Response |
+|---|---|---|
+| `GET /api/feature-flags` | | `{ env, flags, users, knownFlags }` |
+| `POST /api/feature-flags` | `{ env, key, enabled, rollout_percentage, user_ids, admins, blocked_user_ids?, min_app_version?, description }` | `201` + the flag |
+| `PUT /api/feature-flags/:key` | `{ env, enabled, rollout_percentage, user_ids, admins, blocked_user_ids?, min_app_version?, description }` | the flag |
+| `POST /api/feature-flags/:key/enabled` | `{ env, enabled }` | the flag |
+| `DELETE /api/feature-flags/:key` | `{ env }` | `{ success: true }` |
+| `GET /api/feature-flags/:key/check?uid=&appVersion=` | | `{ uid, name, enabled, reason, bucket, rolloutPercentage, appVersion, minAppVersion }` |
+
+`reason` follows the app's order (first match wins): `not_configured_default_on|off` or
+`invalid_default_on|off` (a document the app skips), `flag_disabled`, then, when the flag has a minimum
+version, `below_min_version`, `invalid_app_version` or `app_version_needed` (no `appVersion` given; off,
+as the app fails closed), then `blocked`, `admin`, `listed`, `in_rollout`, `not_in_rollout`. Omitted
+`blocked_user_ids` / `min_app_version` in a write mean none (so older callers keep working).
+
+**Versions** are compared like the app's `meetsMinimumVersion`: dotted numbers, anything from `+` or
+`-` ignored, missing parts are 0 (`3.1` = `3.1.0`), `3.10.0` > `3.9.9`. `parseVersion` and
+`meetsMinimumVersion` live in `ui/src/featureFlags/flagRules.js` and assert the same cases as the app.
+
+**Rollout bucket.** A user is in a P% rollout when their bucket for the flag is below P. The bucket is
+FNV-1a (32-bit) over the UTF-8 bytes of `"<key>:<uid>"`, modulo 100 (`rolloutBucket` in
+`src/services/featureFlags.js`). It **must stay identical to the app's `rolloutBucket`**
+(`lib/domain/feature_flags/policies.dart`): both repos assert the same test vectors. Because the bucket
+is stable, raising the percentage only adds users.
+
+**Adding a flag the app knows:** when the app adds a value to its `Feature` enum, add the same key,
+label, description and default to `KNOWN_FLAGS`.
+
+**Backend:** the app can only read flags if wpa-be-firebase's rules allow signed-in users to read
+`feature_flags/{key}` (and nobody to write). Without that, every feature keeps its default.
+
 # Bug Reports (web UI)
 
 `/bug-reports` in the admin console lists the problems users report from the app (Profile → **Report a
@@ -432,7 +555,8 @@ with `status: 'new'` and never reads it again; the schema is in wpa-be-app's
 
 - **List:** newest first, with tabs per status (**Open** = New + In progress, the default; New, In
   progress, Resolved, Won't fix, All) and their counts, a category filter (the app's four categories),
-  and a search where every word must appear in the description, the reporter's name or email, the
+  and a search where every word must appear in the description, the reporter's name (email only on
+  older reports, which stored it), the
   summary, the app version, the platform or the report ID. Each row shows the reporter, how long ago,
   the status, category, app version, platform, how many errors the app had logged before the report,
   and how many notes it has. The 500 most recent reports are loaded; the page says so if there are more.

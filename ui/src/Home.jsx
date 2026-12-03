@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, BarChart3, Bell, Bug, Users, Database, Wrench, Sparkles, ArrowRight } from 'lucide-react';
+import { BookOpen, BarChart3, Bell, Bug, Users, Database, Wrench, Sparkles, ToggleRight, ArrowRight } from 'lucide-react';
 import Header from './components/Header';
 
 const TOOLS = [
@@ -15,6 +15,12 @@ const TOOLS = [
         icon: Sparkles,
         title: 'Featured Content',
         description: 'Schedule what the app\'s home screen features: verses with a note and pastor\'s encouragements, up to 5 at a time.',
+    },
+    {
+        to: '/feature-flags',
+        icon: ToggleRight,
+        title: 'Feature flags',
+        description: 'Release app features to everyone or to some users, and switch them off.',
     },
     {
         to: '/stats',

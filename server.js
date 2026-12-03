@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
 import admin from 'firebase-admin';
 import { DataFetchingService } from './src/services/dataFetchingService.js';
 import { UserManagerService } from './src/services/userManagerService.js';
-import { UserAdminService, createImageSigner } from './src/services/userAdminService.js';
+import { UserAdminService, createImageSigner, findPhoto } from './src/services/userAdminService.js';
 import { createAuthEmailSender } from './src/services/authEmailService.js';
 import { DataLoaderService } from './src/services/dataLoaderService.js';
 import { NotificationHubService } from './src/services/notificationHubService.js';
@@ -33,6 +33,8 @@ import { FeaturedContentService } from './src/services/featuredContent.js';
 import { createFeaturedRouter } from './src/routes/featuredRoutes.js';
 import { BugReportService } from './src/services/bugReports.js';
 import { createBugReportRouter } from './src/routes/bugReportRoutes.js';
+import { FeatureFlagsService } from './src/services/featureFlags.js';
+import { createFeatureFlagRouter } from './src/routes/featureFlagRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,6 +56,7 @@ let storageService = null;
 let publishedSeriesService = null;
 let featuredContentService = null;
 let bugReportService = null;
+let featureFlagsService = null;
 let currentEnv = 'prod'; // 'prod' or 'dev'
 
 // Series builder drafts are kept per environment, in that environment's own
@@ -108,6 +111,7 @@ async function initializeFirebase(env = 'prod') {
             dataDeletingService = null;
             featuredContentService = null;
             bugReportService = null;
+            featureFlagsService = null;
         }
 
         const serviceAccount = loadServiceAccount(env);
@@ -145,6 +149,11 @@ async function initializeFirebase(env = 'prod') {
             featuredContentService = new FeaturedContentService(db, {
                 serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
                 timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+            });
+            const signer = userAdminService;
+            featureFlagsService = new FeatureFlagsService(db, {
+                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+                photoUrl: (profile) => signer.signImage(findPhoto(profile).thumbnail),
             });
             bugReportService = new BugReportService(db, {
                 serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
@@ -314,6 +323,9 @@ app.use('/api/maintenance', requireAdmin, createMaintenanceRouter(() => ({ servi
 
 // Featured content on the app's home screen: verses and pastor's encouragements.
 app.use('/api/featured', requireAdmin, createFeaturedRouter(() => ({ service: featuredContentService, env: currentEnv })));
+
+// Feature flags: release app features to everyone or some users.
+app.use('/api/feature-flags', requireAdmin, createFeatureFlagRouter(() => ({ service: featureFlagsService, env: currentEnv })));
 
 // Bug reports sent from the app (Profile → Report a Problem): triage status,
 // notes for other admins, delete.
