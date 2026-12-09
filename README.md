@@ -251,6 +251,20 @@ npm run backfill:user-snippets -- --env prod --collection prayer_requests    # o
   draft's day/engagement order (`src/services/publishedSeries.js`). The `updateBibleSeriesSnippet`
   Cloud Functions in wpa-be-firebase are no longer needed and must be undeployed: if they keep
   running, they append duplicate snippet entries for content written here.
+- **Deleting a series:** to admins a series is one thing, even though it's stored as a draft and,
+  once published, as the app's series. The trash icon on a *Published* card (or **Delete** in Open
+  published, for series without a draft) opens a dialog that lists what will go and asks you to
+  type the series title. It deletes, in the selected environment: `bible_series/{id}` with its
+  `series_content`, the series discussion (`forums/{id}` with threads and comments), every
+  `completions` document of the series (with `responses`), saved verses made in it
+  (`saved_verses` with that `series_id`), and every draft linked to it
+  (`src/services/seriesDeletion.js`, `GET /api/published/:id/delete-preview` and
+  `DELETE /api/published/:id` with `{ confirmTitle }`). The active series can't be deleted (make it
+  inactive first), and neither can a series whose draft is still publishing or updating. Files in
+  Storage (cover image, audio, image answers) are kept, since other series may use them. If a
+  delete stops part way, deleting again removes what's left; once the series document is gone, you
+  confirm with the series ID instead of its title. The server logs what was deleted and by whom.
+  Trashing a draft that was never published only deletes the draft.
 - **Updating a published series:** a draft linked to a series (published from it, or opened from
   it) shows **Update** instead of Publish, and only publishes again if that series was deleted. The server compares the compiled draft with the series'
   `series_content` and previews the changes (series details, changed/added/removed entries, and

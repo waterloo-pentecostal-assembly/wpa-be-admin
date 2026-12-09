@@ -143,8 +143,14 @@ export class DraftService {
 
     /** ID of a (not deleted) draft linked to the series, or null. */
     async findLinked(seriesId) {
-        const doc = (await this.#scan(['series_id', 'publishes', 'deleted'])).find((d) => !d.deleted && seriesIdOf(d, this.env) === seriesId);
-        return doc?.id ?? null;
+        return (await this.listLinked(seriesId))[0] ?? null;
+    }
+
+    /** IDs of every (not deleted) draft linked to the series; normally at most one. */
+    async listLinked(seriesId) {
+        return (await this.#scan(['series_id', 'publishes', 'deleted']))
+            .filter((d) => !d.deleted && seriesIdOf(d, this.env) === seriesId)
+            .map((d) => d.id);
     }
 
     async get(id) {

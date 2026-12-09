@@ -2,6 +2,7 @@ import express from 'express';
 import { DraftServiceError } from '../services/draftService.js';
 import { PublishError } from '../services/publishService.js';
 import { SeriesCopyError } from '../services/seriesCopy.js';
+import { SeriesDeletionError } from '../services/seriesDeletion.js';
 import { MAX_AUDIO_BYTES, MAX_IMAGE_BYTES, StorageServiceError } from '../services/storageService.js';
 import { bibleAuthFor } from './bibleRoutes.js';
 
@@ -9,7 +10,7 @@ import { bibleAuthFor } from './bibleRoutes.js';
 const actor = (req) => req.admin?.uid ?? null;
 
 function sendError(res, error, fallbackMessage) {
-    if (error instanceof DraftServiceError || error instanceof StorageServiceError || error instanceof PublishError || error instanceof SeriesCopyError) {
+    if (error instanceof DraftServiceError || error instanceof StorageServiceError || error instanceof PublishError || error instanceof SeriesCopyError || error instanceof SeriesDeletionError) {
         if (error.retryAfter !== null && error.retryAfter !== undefined) res.set('Retry-After', String(error.retryAfter));
         return res.status(error.status).json({ error: error.message, ...(error.details ?? {}) });
     }
@@ -122,8 +123,10 @@ export function createDraftRouter(getDrafts, publisher = null, getDraftsFor = ()
  *
  * @param {() => { service: import('../services/publishedSeries.js').PublishedSeriesService|null, env: string }} getPublished
  * @param {import('../services/seriesCopy.js').SeriesCopyService} [copier]  copies a prod series to dev
+ * @param {() => import('../services/seriesDeletion.js').SeriesDeletionService|null} [getDeletion]
+ *   deletes a series with its drafts and user data (selected environment)
  */
-export function createPublishedRouter(getPublished, copier = null) {
+export function createPublishedRouter(getPublished, copier = null, getDeletion = () => null) {
     const router = express.Router();
 
     const withService = (handler) => async (req, res) => {
@@ -169,6 +172,30 @@ export function createPublishedRouter(getPublished, copier = null) {
             sendError(res, error, 'Could not copy the series');
         }
     });
+
+    // Deleting a series removes it from the app together with its drafts, its
+    // discussion, and users' completions and saved verses (see seriesDeletion.js).
+    const withDeletion = (handler) => async (req, res) => {
+        const deletion = getDeletion();
+        const { env } = getPublished();
+        if (!deletion) return res.status(503).json({ error: 'Database service not available for the selected environment' });
+        try {
+            return await handler(deletion, env, req, res);
+        } catch (error) {
+            return sendError(res, error, 'Could not delete the series');
+        }
+    };
+
+    router.get('/:id/delete-preview', withDeletion(async (deletion, env, req, res) => {
+        res.json({ env, ...(await deletion.preview(req.params.id)) });
+    }));
+
+    router.delete('/:id', withDeletion(async (deletion, env, req, res) => {
+        const result = await deletion.delete(req.params.id, { confirmTitle: req.body?.confirmTitle });
+        const d = result.deleted;
+        console.log(`Deleted series ${result.seriesId} ("${result.title}") in ${env}: ${d.days} days, ${d.threads} threads, ${d.comments} comments, ${d.completions} completions, ${d.savedVerses} saved verses, ${d.drafts} drafts (by ${actor(req) ?? 'unknown'})`);
+        res.json({ env, ...result });
+    }));
 
     router.get('/:id', withService(async (service, env, req, res) => {
         const json = await service.export(req.params.id);

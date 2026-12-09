@@ -126,6 +126,17 @@ export const linkDraftToSeries = (id, seriesId) =>
 export const listPublishedSeries = () => request('/api/published');
 export const getPublishedSeries = (seriesId) => request(`/api/published/${encodeURIComponent(seriesId)}`);
 /**
+ * What deleting a series would remove: { exists, title, isActive, blocked, draftIds,
+ * counts: { days, threads, comments, completions, savedVerses } }.
+ */
+export const getSeriesDeletePreview = (seriesId) => request(`/api/published/${encodeURIComponent(seriesId)}/delete-preview`);
+/**
+ * Deletes a series from the app with its drafts, discussion, and users' completions and saved verses.
+ * `confirmTitle` must be the series title (or its ID once the series document is gone).
+ */
+export const deletePublishedSeries = (seriesId, confirmTitle) =>
+    request(`/api/published/${encodeURIComponent(seriesId)}`, { method: 'DELETE', json: { confirmTitle } });
+/**
  * Copies a published series from prod (the selected environment) to dev, for testing; it's copied inactive.
  * 409 (with the dev copy's `title` and `is_active`) if it's already in dev, unless `replace`.
  */

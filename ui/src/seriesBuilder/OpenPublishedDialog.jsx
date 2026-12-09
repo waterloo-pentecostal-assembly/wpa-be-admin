@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Loader2, AlertCircle, Search, Download, Copy, CheckCircle2 } from 'lucide-react';
+import { BookOpen, Loader2, AlertCircle, Search, Download, Copy, CheckCircle2, Trash2 } from 'lucide-react';
 import { copySeriesToEnv, getPublishedSeries, listPublishedSeries } from '../api/seriesBuilderApi';
 import ConfirmModal from '../components/ConfirmModal';
 import { formatShort } from '../series/dates';
@@ -19,8 +19,9 @@ import { FlagBadges, SeriesFlagSwitches } from './SeriesFlags';
  * @param {(series: object[], onProgress: (index: number) => void) => Promise<void>} onFetchAll
  * @param {{ env, series, error }|null} [published]  the series list, when the caller has loaded it (kept up to date as flags change)
  * @param {ReturnType<typeof import('./useSeriesFlags').default>} [flags]  shows the switches when given
+ * @param {(series: object) => void} [onDeleteSeries]  shows a Delete button that asks to delete the series (see DeleteSeriesDialog)
  */
-export default function OpenPublishedDialog({ linkedDrafts, onOpen, onOpenDraft, onFetchAll, onClose, published = null, flags = null }) {
+export default function OpenPublishedDialog({ linkedDrafts, onOpen, onOpenDraft, onFetchAll, onClose, published = null, flags = null, onDeleteSeries = null }) {
     const [loaded, setLoaded] = useState(null); // { env, series }
     const list = published ?? loaded;
     const [error, setError] = useState(null);
@@ -148,7 +149,7 @@ export default function OpenPublishedDialog({ linkedDrafts, onOpen, onOpenDraft,
                                 <span className="block text-xs text-gray-500">
                                     {s.startDate ? `${formatShort(s.startDate)} – ${formatShort(s.endDate)}` : 'No dates'} · <span className="font-mono">{s.id}</span>
                                 </span>
-                                {(flags || canCopy) && (
+                                {(flags || canCopy || onDeleteSeries) && (
                                     <span className="mt-1.5 flex items-center gap-3">
                                         {flags && <SeriesFlagSwitches series={s} flags={flags} disabled={working} />}
                                         {canCopy && (
@@ -163,6 +164,20 @@ export default function OpenPublishedDialog({ linkedDrafts, onOpen, onOpenDraft,
                                                 }}
                                             >
                                                 {copying === s.id ? <Loader2 size={12} className="animate-spin" /> : <Copy size={12} />} Copy to dev
+                                            </button>
+                                        )}
+                                        {onDeleteSeries && (
+                                            <button
+                                                type="button"
+                                                className={`${canCopy ? '' : 'ml-auto '}inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50`}
+                                                disabled={working || s.is_active}
+                                                title={s.is_active ? 'The active series can’t be deleted; make it inactive first' : 'Delete this series from the app, with its draft and users’ data'}
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    onDeleteSeries(s);
+                                                }}
+                                            >
+                                                <Trash2 size={12} /> Delete
                                             </button>
                                         )}
                                     </span>

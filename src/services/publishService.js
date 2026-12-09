@@ -39,7 +39,7 @@ function validateJson(json) {
     if (!json.series_content.length) throw new PublishError('The series has no content to publish', 400);
 }
 
-function isRunning(record, now = Date.now()) {
+export function isRunning(record, now = Date.now()) {
     return (record.status === 'starting' || record.status === 'publishing')
         && now - (record.updated_at ?? record.started_at ?? now) <= STALE_AFTER_MS;
 }

@@ -7,6 +7,7 @@ import { importSeriesJson } from '../series/importSeries';
 import { listLocalOnly } from '../series/localDrafts';
 import { formatShort } from '../series/dates';
 import { deleteDraft, storeNewDraft } from './draftActions';
+import DeleteSeriesDialog from './DeleteSeriesDialog';
 import ImportDialog from './ImportDialog';
 import NewSeriesWizard from './NewSeriesWizard';
 import OpenPublishedDialog from './OpenPublishedDialog';
@@ -52,7 +53,8 @@ export default function DraftLibrary({ onOpen }) {
     const [status, setStatus] = useState(null); // { available, projectId }
     const [drafts, setDrafts] = useState(null);
     const [error, setError] = useState(null);
-    const [modal, setModal] = useState(null); // 'new' | 'import' | 'published' | { delete: draft } | { confirmCopy: draft } | { replaceCopy }
+    const [modal, setModal] = useState(null); // 'new' | 'import' | 'published' | { delete: draft } | { deleteSeries: { seriesId, title } } | { confirmCopy: draft } | { replaceCopy }
+    const [deleteNote, setDeleteNote] = useState(null);
     const [importNote, setImportNote] = useState(null);
     const [copyNote, setCopyNote] = useState(null);
     const [fetchNote, setFetchNote] = useState(null); // { added, failed: string[] }
@@ -238,6 +240,12 @@ export default function DraftLibrary({ onOpen }) {
                         <span>{flagNote}</span>
                     </div>
                 )}
+                {deleteNote && (
+                    <div className="alert alert-success mb-4">
+                        <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                        <span>{deleteNote}</span>
+                    </div>
+                )}
                 {copyNote && (
                     <div className="alert alert-success mb-4">
                         <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
@@ -301,10 +309,11 @@ export default function DraftLibrary({ onOpen }) {
                                             )}
                                             <button
                                                 className="icon-btn p-1 opacity-0 group-hover:opacity-100 hover:bg-red-50 hover:text-red-600"
-                                                title="Delete draft"
+                                                title={!d.local && d.seriesId ? 'Delete series (from the app too)' : 'Delete draft'}
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    setModal({ delete: d });
+                                                    // A published series is one thing: deleting it removes the draft and the series in the app.
+                                                    setModal(!d.local && d.seriesId ? { deleteSeries: { seriesId: d.seriesId, title: d.title } } : { delete: d });
                                                 }}
                                             >
                                                 <Trash2 size={15} />
@@ -353,6 +362,19 @@ export default function DraftLibrary({ onOpen }) {
                     onOpen={openPublished}
                     onOpenDraft={onOpen}
                     onFetchAll={fetchPublished}
+                    onDeleteSeries={(s) => setModal({ deleteSeries: { seriesId: s.id, title: s.title } })}
+                />
+            )}
+            {modal?.deleteSeries && (
+                <DeleteSeriesDialog
+                    seriesId={modal.deleteSeries.seriesId}
+                    title={modal.deleteSeries.title}
+                    onClose={() => setModal(null)}
+                    onDeleted={(result) => {
+                        setModal(null);
+                        setDeleteNote(`“${result.title || modal.deleteSeries.title || 'Untitled series'}” was deleted from the app in ${result.env}, with its draft, discussion, ${result.deleted.completions} completions and ${result.deleted.savedVerses} saved verses.`);
+                        refresh();
+                    }}
                 />
             )}
             {flags.dialog}
@@ -386,7 +408,7 @@ export default function DraftLibrary({ onOpen }) {
             {modal?.delete && (
                 <ConfirmModal
                     title="Delete draft?"
-                    message={`“${modal.delete.title || 'Untitled series'}” will be permanently deleted from the ${status?.env ?? ''} drafts. ${modal.delete.seriesId ? 'The published series in the app isn’t affected; Open published can make a new draft of it.' : 'Published series aren’t affected.'}`}
+                    message={`“${modal.delete.title || 'Untitled series'}” will be permanently deleted${modal.delete.local ? ' from this browser' : ` from the ${status?.env ?? ''} drafts`}. It hasn’t been published, so nothing in the app changes.`}
                     confirmText="Delete"
                     isDangerous
                     onCancel={() => setModal(null)}

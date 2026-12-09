@@ -22,6 +22,7 @@ import { StorageService } from './src/services/storageService.js';
 import { PublishService } from './src/services/publishService.js';
 import { PublishedSeriesService } from './src/services/publishedSeries.js';
 import { SeriesCopyService } from './src/services/seriesCopy.js';
+import { SeriesDeletionService } from './src/services/seriesDeletion.js';
 import { createRecompiler } from './src/services/seriesBaseline.js';
 import { createDraftRouter, createOembedRouter, createPublishedRouter, createStorageRouter } from './src/routes/seriesBuilderRoutes.js';
 import { createUserRouter } from './src/routes/userRoutes.js';
@@ -304,7 +305,14 @@ app.use('/api/drafts', createDraftRouter(
     (env) => draftStores[env]?.service ?? null,
     { copyImage: (gs, from, to) => seriesCopier.copyImage(gs, from, to) },
 ));
-app.use('/api/published', createPublishedRouter(() => ({ service: publishedSeriesService, env: currentEnv }), seriesCopier));
+app.use('/api/published', createPublishedRouter(
+    () => ({ service: publishedSeriesService, env: currentEnv }),
+    seriesCopier,
+    // Same database as publishedSeriesService (the selected environment), with that environment's drafts.
+    () => (publishedSeriesService
+        ? new SeriesDeletionService(publishedSeriesService.firestore, { drafts: draftStores[currentEnv]?.service ?? null })
+        : null),
+));
 app.use('/api/storage', createStorageRouter(() => ({ service: storageService, env: currentEnv })));
 app.use('/api/oembed', createOembedRouter());
 
