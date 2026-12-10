@@ -15,18 +15,20 @@ This application serves as an admin tool for controlling various aspects of the 
 
 To simplify usage and development, follow [these instructions](https://docs.microsoft.com/en-us/windows/wsl/install-win10#manual-installation-steps) to setup WSL2 on your Windows machine using your choice of available Linux distros (recommended to use at least 18.04). 
 
-## Installing Node 12 using NVM
+## Installing Node 24 using NVM
 
 1. Download the nvm install script via cURL: `curl -o- https://raw.githubusercontent.com/creationix/nvm/v0.33.0/install.sh | bash`
 2. Ensure that nvm was installed correctly with `nvm --version`, which should return the version of nvm installed.
-3. Install Node 12 by running `nvm install 12`.
-4. Use Node 12 by running `nvm use 12`.
+3. Install Node 24 by running `nvm install 24`.
+4. Use Node 24 by running `nvm use 24`.
+
+Node 22 or newer is required: firebase-admin 14 doesn't install fully on older versions. The Docker image (Render) uses Node 24, like the Cloud Functions.
 
 ## Setting up the Repository
 
 1. Clone repository.
 2. `cd` into `wpa-be-admin`.
-3. Ensure that you are using Node 12 by running `node -v`. 
+3. Ensure that you are using Node 24 by running `node -v`. 
 3. Run `npm install`.
 
 ## Setting up Access

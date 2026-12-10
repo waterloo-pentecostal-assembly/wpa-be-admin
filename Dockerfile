@@ -1,5 +1,7 @@
-# Use Node.js LTS (Long Term Support) version
-FROM node:20-alpine
+# Node 24 LTS, same as the Cloud Functions. firebase-admin 14 needs Node 22+;
+# on older Node, npm silently skips its optional @google-cloud/firestore and
+# @google-cloud/storage packages and the server crashes on start.
+FROM node:24-alpine
 
 # Set working directory
 WORKDIR /app

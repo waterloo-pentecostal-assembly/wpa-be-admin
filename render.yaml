@@ -11,7 +11,7 @@ services:
       - key: PORT
         value: 3001
       - key: NODE_DEFAULT_VERSION
-        value: 20.10.0
+        value: 24.0.0
       # Scripture comes from the Bible proxy, which holds the API.Bible keys
       # (see README "Scripture"). The console has no API.Bible credentials.
       - key: BIBLE_API_BASE_URL
