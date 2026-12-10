@@ -34,7 +34,8 @@ import fs from 'node:fs';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import admin from 'firebase-admin';
+import { cert, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { loadServiceAccount } from '../src/config/serviceAccount.js';
 import { DEFAULT_BACKUP_DIR, ENVS } from '../src/cli/scriptureTasks.js';
 import { restoreThreadTitleBackup, runThreadTitleFix } from '../src/cli/threadTitleTasks.js';
@@ -72,11 +73,11 @@ function parse() {
 function connect(env) {
     if (env === 'local_dev') {
         process.env.FIRESTORE_EMULATOR_HOST ??= 'localhost:8081';
-        return admin.initializeApp({ projectId: 'wpa-be-app-dev' }, 'thread-titles').firestore();
+        return getFirestore(initializeApp({ projectId: 'wpa-be-app-dev' }, 'thread-titles'));
     }
     const serviceAccount = loadServiceAccount(env);
     if (!serviceAccount) throw new Error(`No Firebase credentials found for ${env} (see README: service-account${env === 'dev' ? '-dev' : ''}.json)`);
-    return admin.initializeApp({ credential: admin.credential.cert(serviceAccount) }, 'thread-titles').firestore();
+    return getFirestore(initializeApp({ credential: cert(serviceAccount) }, 'thread-titles'));
 }
 
 async function confirm(question) {

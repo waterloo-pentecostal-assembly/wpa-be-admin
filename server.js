@@ -5,7 +5,11 @@ import fs from 'fs';
 import path from 'path';
 import cors from 'cors';
 import { fileURLToPath } from 'url';
-import admin from 'firebase-admin';
+import { cert, deleteApp, getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
+import { getStorage } from 'firebase-admin/storage';
 import { DataFetchingService } from './src/services/dataFetchingService.js';
 import { UserManagerService } from './src/services/userManagerService.js';
 import { UserAdminService, createImageSigner, findPhoto } from './src/services/userAdminService.js';
@@ -78,8 +82,8 @@ function initializeDraftStorage() {
         const serviceAccount = loadServiceAccount(env);
         if (!serviceAccount) continue;
         try {
-            const app = admin.initializeApp({ credential: admin.credential.cert(serviceAccount) }, `series-drafts-${env}`);
-            const service = new DraftService(app.firestore(), { env });
+            const app = initializeApp({ credential: cert(serviceAccount) }, `series-drafts-${env}`);
+            const service = new DraftService(getFirestore(app), { env });
             draftStores[env] = { service, projectId: serviceAccount.project_id, app, bucket: storageBucketFor(env, serviceAccount) };
             console.log(`Series builder ${env} drafts stored in ${serviceAccount.project_id}`);
             // Drafts written before the snake_case keys are rewritten once; they
@@ -103,8 +107,8 @@ function initializeDraftStorage() {
 async function initializeFirebase(env = 'prod') {
     try {
         // If an app already exists, delete it
-        if (admin.apps.some((a) => a.name === '[DEFAULT]')) {
-            await admin.app().delete();
+        if (getApps().some((a) => a.name === '[DEFAULT]')) {
+            await deleteApp(getApp());
             storageService = null;
             publishedSeriesService = null;
             userAdminService = null;
@@ -118,23 +122,23 @@ async function initializeFirebase(env = 'prod') {
         const serviceAccount = loadServiceAccount(env);
 
         if (serviceAccount) {
-            admin.initializeApp({
-                credential: admin.credential.cert(serviceAccount),
+            initializeApp({
+                credential: cert(serviceAccount),
                 storageBucket: storageBucketFor(env, serviceAccount)
             });
             console.log(`Firebase Admin Initialized (${env})`);
 
             // Re-instantiate services
-            db = admin.firestore();
-            auth = admin.auth();
-            const messaging = admin.messaging();
+            db = getFirestore();
+            auth = getAuth();
+            const messaging = getMessaging();
             dataFetchingService = new DataFetchingService(db);
             userManagerService = new UserManagerService(db, auth, messaging);
             const webApiKey = loadWebApiKey(env, serviceAccount.project_id);
             if (!webApiKey) console.warn(`No web API key for ${env}: the User Manager can't send Firebase emails (set ${webApiKeyVar(env)}).`);
             userAdminService = new UserAdminService(db, auth, messaging, {
-                signImage: createImageSigner(admin.storage()),
-                storage: admin.storage(),
+                signImage: createImageSigner(getStorage()),
+                storage: getStorage(),
                 emailSender: webApiKey ? createAuthEmailSender({ apiKey: webApiKey, auth }) : null,
                 emailSetupHint: `Set ${webApiKeyVar(env)} to the ${serviceAccount.project_id} project's web API key (Firebase console → Project settings → General).`,
             });
@@ -143,22 +147,22 @@ async function initializeFirebase(env = 'prod') {
             const directoryOf = userAdminService;
             notificationHubService = new NotificationHubService(db, messaging, {
                 loadDirectory: (options) => directoryOf.loadDirectory(options),
-                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+                serverTimestamp: () => FieldValue.serverTimestamp(),
             });
-            storageService = new StorageService(admin.storage().bucket());
+            storageService = new StorageService(getStorage().bucket());
             dataDeletingService = new DataDeletingService(db);
             featuredContentService = new FeaturedContentService(db, {
-                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-                timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+                serverTimestamp: () => FieldValue.serverTimestamp(),
+                timestamp: (millis) => Timestamp.fromMillis(millis),
             });
             const signer = userAdminService;
             featureFlagsService = new FeatureFlagsService(db, {
-                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+                serverTimestamp: () => FieldValue.serverTimestamp(),
                 photoUrl: (profile) => signer.signImage(findPhoto(profile).thumbnail),
             });
             bugReportService = new BugReportService(db, {
-                serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-                timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+                serverTimestamp: () => FieldValue.serverTimestamp(),
+                timestamp: (millis) => Timestamp.fromMillis(millis),
             });
             currentEnv = env;
             currentProjectId = serviceAccount.project_id;
@@ -205,7 +209,7 @@ if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
 // above every /api route.
 const requireAdmin = createRequireAdmin((projectId) => {
     const store = Object.values(draftStores).find((s) => s.projectId === projectId);
-    return store ? { auth: store.app.auth(), firestore: store.app.firestore() } : null;
+    return store ? { auth: getAuth(store.app), firestore: getFirestore(store.app) } : null;
 });
 app.use('/api', protectApi(requireAdmin));
 // Bodies are only parsed once the caller is known to be an admin.
@@ -287,8 +291,8 @@ app.use('/api/bible-proxy', createBibleProxyAdminRouter(bibleService));
 // Copying a series or draft from prod to dev (for testing) reads and writes
 // through the per-env apps, whichever environment is selected.
 const seriesCopier = new SeriesCopyService({
-    getFirestore: (env) => draftStores[env]?.app.firestore() ?? null,
-    getBucket: (env) => (draftStores[env] ? draftStores[env].app.storage().bucket(draftStores[env].bucket) : null),
+    getFirestore: (env) => (draftStores[env] ? getFirestore(draftStores[env].app) : null),
+    getBucket: (env) => (draftStores[env] ? getStorage(draftStores[env].app).bucket(draftStores[env].bucket) : null),
 });
 
 // Series builder: drafts (autosave), publishing/updating series, cover

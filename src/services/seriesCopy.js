@@ -8,7 +8,7 @@
 // the app's automation (other series made inactive, notifications to every
 // user), so that's left to the Active switch in dev.
 
-import admin from 'firebase-admin';
+import { DocumentReference } from 'firebase-admin/firestore';
 
 // Firestore allows 500 writes per batch.
 const BATCH_SIZE = 450;
@@ -24,7 +24,7 @@ export class SeriesCopyError extends Error {
 
 /** `value` with document references pointing at the same paths in `firestore`. */
 function rebase(value, firestore) {
-    if (value instanceof admin.firestore.DocumentReference) return firestore.doc(value.path);
+    if (value instanceof DocumentReference) return firestore.doc(value.path);
     if (Array.isArray(value)) return value.map((v) => rebase(v, firestore));
     if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
         return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rebase(v, firestore)]));

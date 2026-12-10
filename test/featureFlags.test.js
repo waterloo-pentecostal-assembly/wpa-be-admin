@@ -1,13 +1,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { memoryFirestore } from './helpers/memoryFirestore.js';
 import { FeatureFlagsService, KNOWN_FLAGS, appView, rolloutBucket } from '../src/services/featureFlags.js';
 import { createFeatureFlagRouter } from '../src/routes/featureFlagRoutes.js';
 import { audienceReductions, audienceSummary, meetsMinimumVersion, minVersionError, parseVersion, reasonText } from '../ui/src/featureFlags/flagRules.js';
 
-const ts = (iso) => admin.firestore.Timestamp.fromDate(new Date(iso));
+const ts = (iso) => Timestamp.fromDate(new Date(iso));
 
 /** Users: an admin, two members, a tester. */
 function withUsers(firestore = memoryFirestore()) {

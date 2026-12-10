@@ -7,7 +7,7 @@ import { contentTimestamp } from '../src/services/publishedSeries.js';
 import { createFeaturedRouter } from '../src/routes/featuredRoutes.js';
 import { featuredPassage } from '../ui/src/featured/passageId.js';
 import { busiestDay } from '../ui/src/featured/schedule.js';
-import admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 
 const NOW = contentTimestamp('2026-11-24').toMillis() + 12 * 3600 * 1000; // noon, Nov 24 (Toronto)
 
@@ -23,7 +23,7 @@ function withUsers(firestore = memoryFirestore()) {
 function service(firestore = withUsers()) {
     return new FeaturedContentService(firestore, {
         serverTimestamp: () => 'SERVER_TIME',
-        timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+        timestamp: (millis) => Timestamp.fromMillis(millis),
         now: () => NOW,
     });
 }

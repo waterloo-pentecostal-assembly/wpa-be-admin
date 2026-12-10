@@ -23,7 +23,8 @@ import fs from 'node:fs';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import admin from 'firebase-admin';
+import { cert, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { loadServiceAccount } from '../src/config/serviceAccount.js';
 import { ANONYMIZABLE_COLLECTIONS, anonymizePosts } from '../src/services/anonymizePosts.js';
 
@@ -57,11 +58,11 @@ function parse() {
 function connect(env) {
     if (env === 'local_dev') {
         process.env.FIRESTORE_EMULATOR_HOST ??= 'localhost:8081';
-        return { firestore: admin.initializeApp({ projectId: 'wpa-be-app-dev' }, 'anonymize-posts').firestore(), project: `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` };
+        return { firestore: getFirestore(initializeApp({ projectId: 'wpa-be-app-dev' }, 'anonymize-posts')), project: `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` };
     }
     const serviceAccount = loadServiceAccount(env);
     if (!serviceAccount) throw new Error(`No Firebase credentials found for ${env} (see README: service-account${env === 'dev' ? '-dev' : ''}.json)`);
-    return { firestore: admin.initializeApp({ credential: admin.credential.cert(serviceAccount) }, 'anonymize-posts').firestore(), project: serviceAccount.project_id };
+    return { firestore: getFirestore(initializeApp({ credential: cert(serviceAccount) }, 'anonymize-posts')), project: serviceAccount.project_id };
 }
 
 async function confirm(question) {

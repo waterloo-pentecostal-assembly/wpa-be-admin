@@ -1,13 +1,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { memoryFirestore } from './helpers/memoryFirestore.js';
 import { BugReportService, MAX_NOTE_LENGTH, summarize } from '../src/services/bugReports.js';
 import { createBugReportRouter } from '../src/routes/bugReportRoutes.js';
 import { filterReports, issueMarkdown, mailtoFor, statusCounts } from '../ui/src/bugReports/reports.js';
 
-const ts = (iso) => admin.firestore.Timestamp.fromDate(new Date(iso));
+const ts = (iso) => Timestamp.fromDate(new Date(iso));
 const NOW = Date.parse('2026-11-30T15:00:00Z');
 const TOKEN = 'fK3x9wAPA91bHHHHHHHHHHHHHHHHHHHHzz99';
 
@@ -42,7 +42,7 @@ function setup() {
     let n = 0;
     const service = new BugReportService(firestore, {
         serverTimestamp: () => 'SERVER_TIME',
-        timestamp: (millis) => admin.firestore.Timestamp.fromMillis(millis),
+        timestamp: (millis) => Timestamp.fromMillis(millis),
         now: () => NOW,
         newId: () => `note${++n}`,
     });

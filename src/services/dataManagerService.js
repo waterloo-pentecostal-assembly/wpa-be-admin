@@ -1,8 +1,7 @@
 /** @typedef {import("@google-cloud/firestore").Firestore} Firestore */
 import { DateTime } from 'luxon';
-import admin from "firebase-admin";
+import { Timestamp } from "firebase-admin/firestore";
 
-const Timestamp = admin.firestore.Timestamp;
 
 
 export class DataManagerService {

@@ -14,6 +14,7 @@
 import crypto from 'node:crypto';
 import { AuthEmailError } from './authEmailService.js';
 import { SEARCH_TOKENS_FIELD, sameTokens, searchQueryWords, searchTokens, userSearchText } from './searchTokens.js';
+import { changeTopicSubscription } from './fcmTopics.js';
 
 /** FCM topics admins are subscribed to (see UserManagerService.subscribeAllAdminsToTopics). */
 export const ADMIN_TOPICS = [
@@ -648,9 +649,7 @@ export class UserAdminService {
         }
         for (const topic of ADMIN_TOPICS) {
             try {
-                const response = subscribe
-                    ? await this.messaging.subscribeToTopic(tokens, topic)
-                    : await this.messaging.unsubscribeFromTopic(tokens, topic);
+                const response = await changeTopicSubscription(this.messaging, tokens, topic, subscribe);
                 result.failures += response.failureCount;
             } catch (error) {
                 result.failures += tokens.length;

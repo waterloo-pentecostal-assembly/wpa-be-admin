@@ -12,7 +12,7 @@
 
 import { createHash } from 'node:crypto';
 import { DateTime } from 'luxon';
-import admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 import { entryLines } from '../../ui/src/series/entryDiff.js';
 
 export const SERIES_ZONE = 'America/Toronto';
@@ -36,7 +36,7 @@ const BATCH_SIZE = 450;
 export function contentTimestamp(isoDate) {
     const date = DateTime.fromFormat(isoDate ?? '', 'yyyy-MM-dd', { zone: SERIES_ZONE });
     if (!date.isValid) throw new Error(`Invalid date "${isoDate}"`);
-    return admin.firestore.Timestamp.fromMillis(date.toMillis());
+    return Timestamp.fromMillis(date.toMillis());
 }
 
 /** Timestamp -> 'yyyy-MM-dd' in the series time zone ('' if not a timestamp). */

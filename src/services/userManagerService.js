@@ -1,3 +1,5 @@
+import { resubscribeAllTopics } from './topicSubscriptionsBackfill.js';
+import { changeTopicSubscription } from './fcmTopics.js';
 // See https://firebase.google.com/docs/auth/admin/manage-users#update_a_user
 /** @typedef {import("@google-cloud/firestore").Firestore} Firestore */
 /** @typedef {import("@google-cloud/firestore").Firestore} Auth */
@@ -207,7 +209,7 @@ export class UserManagerService {
             // If tokens > 1000, we'd need to chunk, but for admins it's unlikely to exceed.
             // Still, good practice to be aware.
             try {
-                const response = await this.messaging.subscribeToTopic(tokensToSubscribe, topic);
+                const response = await changeTopicSubscription(this.messaging, tokensToSubscribe, topic, true);
                 console.log(`Successfully subscribed to ${topic}:`, response.successCount, 'successes,', response.failureCount, 'failures');
                 if (response.errors && response.errors.length > 0) {
                     // console.error('Errors:', response.errors);
@@ -217,6 +219,18 @@ export class UserManagerService {
             }
         }
         console.log('Finished subscribing admins to topics.');
+    }
+
+    /**
+     * Subscribes every device to its user's notification topics (and admins'
+     * devices to the admin topics). See topicSubscriptionsBackfill.js.
+     * @param {{ dryRun?: boolean }} [options]
+     */
+    async resubscribeAllTopics({ dryRun = false } = {}) {
+        if (!dryRun && !this.messaging) {
+            throw new Error('Messaging service not initialized in UserManagerService');
+        }
+        return resubscribeAllTopics(this.firestore, this.messaging, { dryRun, log: console.log });
     }
 
     async cleanupInvalidTokens() {

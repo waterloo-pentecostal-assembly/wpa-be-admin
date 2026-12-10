@@ -11,7 +11,7 @@
 // Lengths are counted in UTF-16 code units, like Dart's String.length in the
 // app, and the cut never splits a character (emoji, accented letters).
 
-import admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 
 export const MAX_TITLE_LENGTH = 150;
 const ELLIPSIS = '...';
@@ -40,7 +40,7 @@ export class ThreadTitleFix {
      * @param {import('firebase-admin').firestore.Firestore} firestore
      * @param {{ maxLength?: number, increment?: (n: number) => unknown }} [options]
      */
-    constructor(firestore, { maxLength = MAX_TITLE_LENGTH, increment = (n) => admin.firestore.FieldValue.increment(n) } = {}) {
+    constructor(firestore, { maxLength = MAX_TITLE_LENGTH, increment = (n) => FieldValue.increment(n) } = {}) {
         if (!Number.isInteger(maxLength) || maxLength <= ELLIPSIS.length) throw new Error(`The title limit must be a whole number above ${ELLIPSIS.length}`);
         this.firestore = firestore;
         this.maxLength = maxLength;

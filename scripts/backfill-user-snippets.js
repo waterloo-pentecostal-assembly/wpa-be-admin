@@ -30,7 +30,8 @@ import fs from 'node:fs';
 import readline from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import admin from 'firebase-admin';
+import { cert, initializeApp } from 'firebase-admin/app';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { loadServiceAccount } from '../src/config/serviceAccount.js';
 import { SNIPPET_COLLECTIONS, backfillUserSnippets } from '../src/services/userSnippetsBackfill.js';
 
@@ -64,11 +65,11 @@ function parse() {
 function connect(env) {
     if (env === 'local_dev') {
         process.env.FIRESTORE_EMULATOR_HOST ??= 'localhost:8081';
-        return { firestore: admin.initializeApp({ projectId: 'wpa-be-app-dev' }, 'user-snippets').firestore(), project: `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` };
+        return { firestore: getFirestore(initializeApp({ projectId: 'wpa-be-app-dev' }, 'user-snippets')), project: `emulator ${process.env.FIRESTORE_EMULATOR_HOST}` };
     }
     const serviceAccount = loadServiceAccount(env);
     if (!serviceAccount) throw new Error(`No Firebase credentials found for ${env} (see README: service-account${env === 'dev' ? '-dev' : ''}.json)`);
-    return { firestore: admin.initializeApp({ credential: admin.credential.cert(serviceAccount) }, 'user-snippets').firestore(), project: serviceAccount.project_id };
+    return { firestore: getFirestore(initializeApp({ credential: cert(serviceAccount) }, 'user-snippets')), project: serviceAccount.project_id };
 }
 
 async function confirm(question) {
@@ -95,7 +96,7 @@ async function main() {
     }
     console.log(`${dryRun ? 'Dry run: ' : ''}user snippets for ${collections.join(', ')} in ${args.env} (${project})`);
     const summary = await backfillUserSnippets(firestore, {
-        collections, dryRun, verbose: args.verbose, log: console.log, deleteField: () => admin.firestore.FieldValue.delete(),
+        collections, dryRun, verbose: args.verbose, log: console.log, deleteField: () => FieldValue.delete(),
     });
 
     let failed = 0;

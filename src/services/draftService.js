@@ -1,4 +1,4 @@
-import admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
 
 // Series builder drafts are stored as a JSON string so the draft's shape is
 // never constrained by Firestore (nested arrays, undefined values) and a
@@ -103,7 +103,7 @@ export class DraftService {
      * @param {object} [options]
      * @param {string} [options.env] environment these drafts belong to (for messages and copies)
      */
-    constructor(firestore, { collection = DRAFTS_COLLECTION, now = () => admin.firestore.Timestamp.now(), env = null } = {}) {
+    constructor(firestore, { collection = DRAFTS_COLLECTION, now = () => Timestamp.now(), env = null } = {}) {
         this.firestore = firestore;
         this.collection = firestore.collection(collection);
         this.now = now;

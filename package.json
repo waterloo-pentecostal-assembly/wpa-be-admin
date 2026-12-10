@@ -21,6 +21,7 @@
     "fix:thread-titles": "node scripts/fix-thread-titles.js",
     "backfill:search-tokens": "node scripts/backfill-search-tokens.js",
     "backfill:user-snippets": "node scripts/backfill-user-snippets.js",
+    "resubscribe:topics": "node scripts/resubscribe-topics.js",
     "anonymize:posts": "node scripts/anonymize-posts.js"
   },
   "author": "Joshua Ramsamooj",
@@ -32,7 +33,7 @@
     "date-fns": "^4.1.0",
     "express": "^5.2.1",
     "firebase": "^12.7.0",
-    "firebase-admin": "^13.6.0",
+    "firebase-admin": "^14.5.1",
     "inquirer": "^13.1.0",
     "lucide-react": "^0.562.0",
     "luxon": "^3.7.2",

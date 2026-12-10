@@ -16,6 +16,7 @@ export class UserManagerCli {
             'Count users who signed up on or after a date': () => this.countUsersAfterDate(),
             'Count active users between two dates': () => this.countActiveUsers(),
             'Subscribe all admins\' devices to the admin notification topics': () => this.subscribeAdmins(),
+            'Subscribe every device to its user\'s notification topics (and admin topics)': () => this.resubscribeAllTopics(),
             'Reset every user\'s notification settings to all on  [writes]': () => this.resetNotificationSettings(),
             'Clean up invalid device tokens  [deletes]': () => this.cleanupInvalidTokens(),
         };
@@ -48,6 +49,14 @@ export class UserManagerCli {
     async subscribeAdmins() {
         if (!(await confirmWrite(this.env, 'Subscribe every admin\'s devices to the admin FCM topics?'))) return;
         await this.userManagerService.subscribeAllAdminsToTopics();
+    }
+
+    async resubscribeAllTopics() {
+        // Count first, so the confirmation says how many devices are involved.
+        await withSpinner('Reading users, devices and notification settings', () => this.userManagerService.resubscribeAllTopics({ dryRun: true }));
+        if (!(await confirmWrite(this.env, 'Subscribe these devices to their topics? (Already-subscribed devices are unaffected; nothing is unsubscribed.)'))) return;
+        const { deadTokens } = await this.userManagerService.resubscribeAllTopics();
+        if (deadTokens) console.log(`${deadTokens} device tokens are no longer registered; remove them with "Clean up invalid device tokens".`);
     }
 
     async resetNotificationSettings() {
