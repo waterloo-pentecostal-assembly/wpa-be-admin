@@ -60,7 +60,7 @@ export class UserManagerCli {
     }
 
     async resetNotificationSettings() {
-        const ok = await confirmWrite(this.env, 'Overwrite EVERY user\'s notification settings with all notifications on? Users\' own choices are lost.');
+        const ok = await confirmWrite(this.env, 'Turn ON every notification for EVERY user? Users\' on/off choices are lost (followed threads and reminder time are kept).');
         if (!ok) return;
         await this.userManagerService.updateAllUserNotificationSettings();
     }

@@ -140,6 +140,9 @@ export class UserManagerService {
 
             if (!snapshot.empty) {
                 const doc = snapshot.docs[0];
+                // Merge: only the on/off flags are reset. The rest of the doc
+                // (threads_followed, daily_engagement_reminder_time,
+                // time_zone) is the user's and must survive.
                 await doc.ref.set({
                     "daily_engagement_reminder": true,
                     "testimonies": true,
@@ -150,7 +153,10 @@ export class UserManagerService {
                     "forum_comment_likes": true,
                     "forum_comment_replies": true,
                     "forum_thread_comments": true,
-                });
+                    "challenge_group_nudges": true,
+                    "challenge_group_updates": true,
+                    "challenge_group_reminders": true,
+                }, { merge: true });
                 count++;
                 if (count % 20 === 0) {
                     console.log(`Updated ${count} users...`);
