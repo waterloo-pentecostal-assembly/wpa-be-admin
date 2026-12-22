@@ -8,7 +8,8 @@
 //     subcollections.
 // The two "verified" flags mean different things: the profile's is_verified
 // is set when an admin approves the user, and the account's emailVerified
-// when the user clicks the link in their verification email.
+// when the user proves they own the email (signing in with an emailed code
+// in app 4.x; the verification link in older builds).
 // This service presents them as one user and keeps them in step when an
 // action touches both (email changes, deletion).
 import crypto from 'node:crypto';
@@ -213,8 +214,9 @@ function searchInfo(profile, record) {
 
 export function matchesFilter(user, filter) {
     switch (filter) {
-        // Active: can sign in and has clicked their email verification link.
-        case 'active': return user.hasAccount && !user.disabled && user.emailVerified;
+        // Active: can sign in and is approved. (A confirmed email isn't
+        // needed any more: app 4.x signs in with emailed codes.)
+        case 'active': return user.hasAccount && !user.disabled && user.isVerified;
         case 'disabled': return user.disabled;
         case 'pending_approval': return user.hasProfile && !user.isVerified;
         case 'email_unverified': return user.hasAccount && !user.emailVerified;

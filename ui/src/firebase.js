@@ -60,4 +60,5 @@ export async function endExpiredSession() {
 }
 
 export const getAuthInstance = () => auth;
+export const getAppInstance = () => app;
 export const getDbInstance = () => db;

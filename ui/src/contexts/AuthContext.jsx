@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { initFirebase, getAuthInstance } from '../firebase';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { initFirebase, getAppInstance, getAuthInstance } from '../firebase';
+import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 
 const AuthContext = createContext();
@@ -15,6 +16,23 @@ export function AuthProvider({ children }) {
     const [isAdmin, setIsAdmin] = useState(false);
     const [loading, setLoading] = useState(true);
 
+    // Sign-in with a code emailed to admins (wpa-be-firebase
+    // sendAdminSignInCode / verifyAdminSignInCode). The functions' error
+    // messages are written for people, so the page shows them as is.
+    const callAdminFunction = async (name, data) => {
+        await initFirebase();
+        const result = await httpsCallable(getFunctions(getAppInstance()), name)(data);
+        return result.data;
+    };
+
+    const sendCode = (email) => callAdminFunction('sendAdminSignInCode', { email });
+
+    const loginWithCode = async (email, code) => {
+        const { token } = await callAdminFunction('verifyAdminSignInCode', { email, code });
+        return signInWithCustomToken(getAuthInstance(), token);
+    };
+
+    // Password sign-in, kept until codes can be emailed in prod.
     const login = (email, password) => {
         const auth = getAuthInstance();
         if (!auth) throw new Error("Firebase not initialized");
@@ -86,6 +104,8 @@ export function AuthProvider({ children }) {
     const value = {
         currentUser,
         isAdmin,
+        sendCode,
+        loginWithCode,
         login,
         logout,
         loading

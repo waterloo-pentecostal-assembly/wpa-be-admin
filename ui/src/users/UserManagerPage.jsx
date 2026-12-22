@@ -15,10 +15,10 @@ import UserDetailPanel from './UserDetailPanel';
 
 const FILTERS = [
     { key: 'all', label: 'All' },
-    { key: 'active', label: 'Active', title: 'Not deactivated, with a verified email' },
+    { key: 'active', label: 'Active', title: 'Approved and not deactivated' },
     { key: 'disabled', label: 'Deactivated' },
     { key: 'pending_approval', label: 'Awaiting approval', title: 'Profiles an admin hasn\'t approved yet (is_verified off)' },
-    { key: 'email_unverified', label: 'Email not verified', title: 'Users who haven\'t clicked the link in their verification email' },
+    { key: 'email_unverified', label: 'Email not verified', title: 'Users who haven\'t confirmed their email yet (older app versions)' },
     { key: 'admins', label: 'Admins' },
     { key: 'pastors', label: 'Pastors', title: 'Users tagged as pastors (profile is_pastor), who can author featured content' },
     { key: 'reported', label: 'Reported' },

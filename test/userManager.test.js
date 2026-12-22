@@ -192,9 +192,10 @@ describe('user directory helpers', () => {
 
         assert.deepEqual(queryDirectory(users, { q: 'mar jon', sort: 'name_asc' }).users.map((u) => u.uid), ['b', 'a']);
         assert.deepEqual(queryDirectory(users, { filter: 'missing_account' }).users.map((u) => u.uid), ['c']);
-        // Active excludes deactivated users and those who haven't verified their email.
-        const unverifiedActive = { ...users[0], uid: 'e', emailVerified: false };
-        assert.deepEqual(queryDirectory([...users, unverifiedActive], { filter: 'active' }).users.map((u) => u.uid), ['a']);
+        // Active: approved and not deactivated; a confirmed email isn't required.
+        const emailUnconfirmed = { ...users[0], uid: 'e', emailVerified: false };
+        const notApproved = { ...users[0], uid: 'f', isVerified: false };
+        assert.deepEqual(queryDirectory([...users, emailUnconfirmed, notApproved], { filter: 'active' }).users.map((u) => u.uid), ['a', 'e']);
         // Approval (profile is_verified) and email verification (Auth) are separate filters.
         assert.deepEqual(queryDirectory(users, { filter: 'pending_approval' }).users.map((u) => u.uid), []);
         assert.deepEqual(queryDirectory(users, { filter: 'email_unverified' }).users.map((u) => u.uid), ['b']);
